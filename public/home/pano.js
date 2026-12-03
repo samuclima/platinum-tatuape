@@ -108,15 +108,15 @@ export async function pano(el, { base, onReady } = {}) {
       const go1 = btn(l.to, 'pv-go', `<i>${ARROW}</i><span>${data.points[l.to].name}</span>`); w.appendChild(go1);
       const also = [...l.also].sort((a, b) => rank(data.points[a].name) - rank(data.points[b].name)).slice(0, 3);
       if (also.length) { const m = document.createElement('div'); m.className = 'pv-more'; also.forEach(t => m.appendChild(btn(t, '', data.points[t].name))); w.appendChild(m); }
-      hotsEl.appendChild(w); return { b: w, svg: go1.firstChild, hgt: 78 + also.length * 25, ux: l.dx / L, uz: l.dz / L, ty: Math.atan2(-l.dx, -l.dz) };
+      hotsEl.appendChild(w); return { b: w, svg: go1.firstChild, hgt: 78, ux: l.dx / L, uz: l.dz / L, ty: Math.atan2(-l.dx, -l.dz) };
     });
     placeHots();
   }
   function placeHots() {
     if (!hots.length) return;
-    const W = el.clientWidth, Hh = el.clientHeight, m = 56, dep = 0.3, cd = Math.cos(dep), sd = Math.sin(dep);
-    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), side = { l: Hh * 0.3, r: Hh * 0.3 };
-    const yMax = Hh - 150, yMin = Math.min(yMax, Hh * 0.38);
+    const W = el.clientWidth, Hh = el.clientHeight, m = 56, dep = 0.5, cd = Math.cos(dep), sd = Math.sin(dep);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), side = { l: Hh * 0.42, r: Hh * 0.42 };
+    const yMax = Hh - 150, yMin = Math.min(yMax, Hh * 0.5);   // low, on the floor: the room stays clear
     const mapEl = el.querySelector('.pv-map'), er = el.getBoundingClientRect(), mr = mapEl?.getBoundingClientRect();   // keep clear of the mini-map
     for (const h of hots) {
       const xr = cd * (h.ux * cy - h.uz * sy), zf = cd * (-h.ux * sy - h.uz * cy), zf2 = zf * cp - sd * sp, yu2 = -sd * cp - zf * sp;
@@ -136,6 +136,7 @@ export async function pano(el, { base, onReady } = {}) {
   let drag = null;
   el.addEventListener('pointerover', e => { overUI = !!e.target.closest('.pv-hot button, .pv-rooms, .pv-map'); });
   el.addEventListener('pointerleave', () => { overUI = false; });
+  el.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') lastAct = performance.now(); });   // a moving mouse brings the buttons back
   el.addEventListener('pointerdown', e => { lastAct = performance.now(); if (e.target.closest('.pv-rooms')) return; cancelAnimationFrame(intro); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch }; el.setPointerCapture(e.pointerId); el.classList.add('drag'); });
   el.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -170,7 +171,9 @@ export async function pano(el, { base, onReady } = {}) {
   const drift = now => {
     if (dead) return; const dt = Math.min(0.1, (now - tPrev) / 1000); tPrev = now;
     const q = (now - lastAct - 3500) / 1800;
-    if (!calm && q > 0 && !drag && !busy && !overUI && !document.hidden) { yaw -= 0.07 * Math.min(1, q) * dt; view(); }
+    const turning = !calm && q > 0 && !drag && !busy && !overUI && !document.hidden;
+    if (turning) { yaw -= 0.07 * Math.min(1, q) * dt; view(); }
+    if (turning !== el.classList.contains('idle')) el.classList.toggle('idle', turning);   // the buttons fade while the room turns
     idle = requestAnimationFrame(drift);
   };
   lastAct = performance.now() + (calm ? 0 : 1900); idle = requestAnimationFrame(drift);

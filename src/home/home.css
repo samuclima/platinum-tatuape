@@ -479,6 +479,9 @@ body:not(.has3d) .scene .view { display: none; }
 .pv-face { position: absolute; left: 0; top: 0; max-width: none; backface-visibility: hidden; pointer-events: none; }
 .pv-hots { position: absolute; inset: 0; pointer-events: none; transition: opacity .25s ease; }
 .pv.moving .pv-hots { opacity: 0; }
+.pv.idle .pv-hots { opacity: .12; transition-duration: 1.2s; }   /* turning on its own: just the room */
+.pv-hot { opacity: .8; transition: opacity .2s; }
+.pv-hot:hover, .pv-hot:focus-within { opacity: 1; }
 .pv-hot { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .pv-hot > * { pointer-events: auto; }
 .pv-go { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; color: #fff; }
@@ -489,13 +492,14 @@ body:not(.has3d) .scene .view { display: none; }
 .pv-go:hover i, .pv-go:focus-visible i { background: #fff; color: #4b2a8f; scale: 1.08; }
 .pv-hot button:focus-visible { outline: none; }
 .pv-go span { position: absolute; top: 100%; left: 50%; translate: -50% 0; margin-top: 6px; padding: 3px 9px; border-radius: 999px; background: rgba(20, 14, 30, .62);
-  font: 600 12.5px/1.2 Manrope, system-ui, sans-serif; white-space: nowrap; color: #fff; pointer-events: none; }
-.pv-more { position: absolute; top: 50px; left: 0; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  font: 600 12.5px/1.2 Manrope, system-ui, sans-serif; white-space: nowrap; color: #fff; pointer-events: auto; }   /* part of the button: hovering it opens the chips, clicking it goes */
+.pv-more { visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s; position: absolute; top: 50px; left: 0; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pv-more button { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .35); background: rgba(20, 14, 30, .42); color: rgba(255, 255, 255, .9);
   font: 600 11px/1.2 Manrope, system-ui, sans-serif; white-space: nowrap; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: background .2s, color .2s; }
 .pv-more button::before { content: '\2192  '; opacity: .7; }
 .pv-more button:hover, .pv-more button:focus-visible { background: #fff; color: #4b2a8f; }
 .pv-hot.edge .pv-go i { background: rgba(20, 14, 30, .55); }
+.pv-hot:hover .pv-more, .pv-hot:focus-within .pv-more { visibility: visible; opacity: 1; }   /* the other rooms behind a door: on hover only */
 .pv-hot.edge.l .pv-go span, .pv-hot.edge.l .pv-more { left: -22px; translate: 0 0; align-items: flex-start; }    /* at the edges the labels stay inside */
 .pv-hot.edge.r .pv-go span { left: auto; right: 0; translate: 0 0; }
 .pv-hot.edge.r .pv-more { left: auto; right: -22px; translate: 0 0; align-items: flex-end; }
