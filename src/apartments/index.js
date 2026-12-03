@@ -7,6 +7,7 @@ const build = import.meta.glob(['./*.js', '!./*.meta.js', '!./*Kit.js', '!./inde
 const FILES = {
   '27': 'a27', '33': 'a33', '61': 'a61', '79': 'a79', '93': 'a93',
   '93s': 'a93s',   // 93 m² without Dorm. 02
+  '93t': 'a93t',   // 93 m² decorated show unit (2 suítes, adega, closet) – from the developer's 360° tour
   terreo: 'terreo', pav1: 'pav1', pav2: 'pav2',
 };
 export const APARTMENTS = Object.fromEntries(Object.entries(FILES)

@@ -137,6 +137,37 @@ export async function makePathTracer(ctx, opts = {}) {
   pt.setScene(ptScene, camera);
   const buildMs = performance.now() - t0;
 
+  // OIDN needs albedo / normal guides that match the image. For a flat mirror that is the reflected room, not the mirror:
+  // per planar mirror (the live view's Reflectors give the planes + shapes) mark its visible pixels in the stencil, then
+  // draw the guide pass again from the mirrored camera, clipped to the mirror plane, only where the stencil is set.
+  function mirrorGuides(rt, keep, refl) {
+    const ac = renderer.autoClear, bg = ptScene.background, cp = renderer.clippingPlanes; renderer.autoClear = false; ptScene.background = null;
+    const stMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1,
+      stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+    const saved = new Map();
+    for (const [m] of keep) { const mt = m.material; if (!saved.has(mt)) saved.set(mt, [mt.side, mt.stencilWrite, mt.stencilFunc, mt.stencilRef, mt.stencilZPass]); }
+    const rc = camera.clone(); rc.matrixAutoUpdate = false; rc.matrixWorldAutoUpdate = false;
+    for (const r of refl) {
+      r.updateMatrixWorld(true);
+      const n = new THREE.Vector3(0, 0, 1).transformDirection(r.matrixWorld), p0 = new THREE.Vector3().setFromMatrixPosition(r.matrixWorld);
+      if (n.dot(new THREE.Vector3().subVectors(camera.position, p0)) <= 0) continue;           // seen from behind
+      const st = new THREE.Scene(), sm = new THREE.Mesh(r.geometry, stMat); sm.matrixAutoUpdate = false; sm.matrix.copy(r.matrixWorld); st.add(sm);
+      renderer.clearStencil(); renderer.render(st, camera);
+      const c = -n.dot(p0), R = new THREE.Matrix4().set(
+        1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, -2 * n.x * c,
+        -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, -2 * n.y * c,
+        -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, -2 * n.z * c,
+        0, 0, 0, 1);
+      rc.matrixWorld.multiplyMatrices(R, camera.matrixWorld); rc.matrixWorldInverse.copy(rc.matrixWorld).invert();
+      for (const mt of saved.keys()) { mt.side = THREE.DoubleSide; mt.stencilWrite = true; mt.stencilFunc = THREE.EqualStencilFunc; mt.stencilRef = 1; mt.stencilZPass = THREE.KeepStencilOp; mt.needsUpdate = true; }
+      renderer.clippingPlanes = [new THREE.Plane().setFromNormalAndCoplanarPoint(n, p0.clone().addScaledVector(n, 0.004))];
+      renderer.clearDepth(); renderer.render(ptScene, rc);
+      renderer.clippingPlanes = cp;
+      for (const [mt, v] of saved) { [mt.side, mt.stencilWrite, mt.stencilFunc, mt.stencilRef, mt.stencilZPass] = v; mt.needsUpdate = true; }
+    }
+    stMat.dispose(); renderer.autoClear = ac; ptScene.background = bg;
+  }
+
   return {
     buildMs, pt,
     async render(x, y, z, yaw, pitch, samples = 256) {
@@ -155,26 +186,32 @@ export async function makePathTracer(ctx, opts = {}) {
     beauty() { return readRGB(pt.target); },
     // denoiser guides: albedo (flat material colour / texture, glass hidden) and normals, rasterised from the same flat scene
     aovs() {
-      const w = pt.target.width, h = pt.target.height, rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType }), keep = new Map();
+      const w = pt.target.width, h = pt.target.height, rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, stencilBuffer: true }), keep = new Map();
+      const refl = []; scene.traverse(x => { if (x.isReflector) refl.push(x); });
+      // glass, and the light-wash planes (additive glow by the coves): not surfaces – drawn solid they became a streaky
+      // yellow sheet in the albedo guide and OIDN copied the streaks onto the wall
+      const hideAov = mt => mt.transmission > 0 || (mt.transparent && (mt.blending === THREE.AdditiveBlending || !mt.depthWrite));
       ptScene.traverse(m => { if (m.isMesh) keep.set(m, m.material); });
       const out = {}, tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
       const bg = ptScene.background; 
       for (const kind of ['alb', 'nrm']) {
         for (const [m, mt] of keep) {
-          m.visible = !(mt.transmission > 0);
+          m.visible = !hideAov(mt);
           m.material = kind === 'alb' ? (mt.__alb ??= new THREE.MeshBasicMaterial({ color: mt.color, map: mt.map, vertexColors: mt.vertexColors, side: mt.side, alphaTest: mt.alphaTest, transparent: false }))
                                       : (mt.__nrm ??= new THREE.MeshNormalMaterial({ side: mt.side }));
         }
         ptScene.background = kind === 'alb' ? bg : new THREE.Color(0.5, 0.5, 1);
-        renderer.setRenderTarget(rt); renderer.clear(); renderer.render(ptScene, camera); renderer.setRenderTarget(null);
+        renderer.setRenderTarget(rt); renderer.clear(); renderer.render(ptScene, camera);
+        if (refl.length) mirrorGuides(rt, keep, refl);      // mirror pixels: albedo / normal of what the mirror REFLECTS
+        renderer.setRenderTarget(null);
         out[kind] = readRGB(rt);
       }
       {
         const mk = (lvl, mir) => new THREE.ShaderMaterial({ side: THREE.DoubleSide,
           vertexShader: 'varying float vD; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); vD = length(p.xyz); gl_Position = projectionMatrix * p; }',
           fragmentShader: `varying float vD; void main(){ gl_FragColor = vec4(${lvl ? '0.0' : '1.0'}, vD, ${mir ? '0.5' : '0.0'}, 1.0); }` });
-        const V = [mk(false, false), mk(true, false), mk(false, true), mk(true, true)], mirror = mt => mt.metalness > 0.5 && mt.roughness < 0.25;   // B = 0.5: mirror-like (the denoiser's guides can't see its reflection)
-        for (const [m, mt] of keep) { m.visible = !(mt.transmission > 0); m.material = V[(m.userData.lvl ? 1 : 0) + (mirror(mt) ? 2 : 0)]; }
+        const V = [mk(false, false), mk(true, false), mk(false, true), mk(true, true)], mirror = mt => !refl.length && mt.metalness > 0.5 && mt.roughness < 0.25;   // B = 0.5: mirror-like (the denoiser's guides can't see its reflection)
+        for (const [m, mt] of keep) { m.visible = !hideAov(mt); m.material = V[(m.userData.lvl ? 1 : 0) + (mirror(mt) ? 2 : 0)]; }
         ptScene.background = null; const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
         renderer.setClearColor(new THREE.Color(1, 1e4, 1), 1);
         renderer.setRenderTarget(rt); renderer.clear(); renderer.render(ptScene, camera); renderer.setRenderTarget(null);

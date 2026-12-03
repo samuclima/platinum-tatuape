@@ -16,6 +16,7 @@ import { SSRPass } from 'three/addons/postprocessing/SSRPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { X, Z } from './plan.js';
 import { buildBuildingModel } from './building.js';
@@ -1123,6 +1124,21 @@ export function start(meta) {
   });
   setUpdateSpotSlots((cx, cz, dt = Infinity) => { const a = 1 - Math.exp(-dt * 4); fadeSpots(cx, cz, a); fadeRects(cx, cz, a); });
   updateSpotSlots(camera.position.x, camera.position.z);
+  // MIRRORS: P.mirror only reflected the generic environment map (a grey blur that looked like a hole in the wall).
+  // Each flat mirror gets a planar Reflector 1 mm in front of it – a real reflection of the room, rendered only while the
+  // mirror is on screen. The original mesh stays for the path tracer (it skips shader materials and traces the metal itself).
+  {
+    const found = [];
+    world.traverse(o => { if (o.isMesh && o.material === P.mirror && !o.isInstancedMesh) found.push(o); });
+    const px = Math.min(1024, Math.round(innerWidth * Math.min(DPR, 1.5) * 0.6));
+    for (const o of found) {
+      const r = new Reflector(o.geometry, { textureWidth: px, textureHeight: Math.round(px * innerHeight / innerWidth), color: 0xd4d8d8, clipBias: 0.003, multisample: 2 });
+      r.position.copy(o.position); r.quaternion.copy(o.quaternion); r.scale.copy(o.scale); r.translateZ(0.001);
+      r.renderOrder = 1;                                     // keeps it out of the static merge
+      o.parent.add(r);
+    }
+    if (found.length) console.log('[apt] mirrors', found.length);
+  }
   // ?nomerge keeps every mesh separate – used by tools/zfight.mjs to find overlapping surfaces
   const mergeStats = new URLSearchParams(location.search).has('nomerge') ? [] : [mergeStatic(world, [levelG, towerAbove, mModel, TL0]), mergeStatic(levelG, [ceilingGroup]), mergeStatic(ceilingGroup), mergeStatic(towerAbove), mergeStatic(TL0)];
   console.log('[apt] merged meshes', mergeStats);
