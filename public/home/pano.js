@@ -117,13 +117,15 @@ export async function pano(el, { base, onReady } = {}) {
     const W = el.clientWidth, Hh = el.clientHeight, m = 56, dep = 0.3, cd = Math.cos(dep), sd = Math.sin(dep);
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), side = { l: Hh * 0.3, r: Hh * 0.3 };
     const yMax = Hh - 150, yMin = Math.min(yMax, Hh * 0.38);
+    const mapEl = el.querySelector('.pv-map'), er = el.getBoundingClientRect(), mr = mapEl?.getBoundingClientRect();   // keep clear of the mini-map
     for (const h of hots) {
       const xr = cd * (h.ux * cy - h.uz * sy), zf = cd * (-h.ux * sy - h.uz * cy), zf2 = zf * cp - sd * sp, yu2 = -sd * cp - zf * sp;
       const rel = wrap(h.ty - yaw); let x, y, edge = false;
       if (zf2 > 0.12) { x = W / 2 + P * xr / zf2; y = Hh / 2 - P * yu2 / zf2; }
       if (x === undefined || x < m || x > W - m) {               // out of view: stacked at the side it is on
         edge = true; const k = rel > 0 ? 'l' : 'r'; x = k === 'l' ? m : W - m; y = side[k]; side[k] += h.hgt;
-      } else y = Math.max(yMin, Math.min(yMax, y));
+      } else { y = Math.max(yMin, Math.min(yMax, y));
+        if (mr && mr.width && x > mr.left - er.left - 50 && x < mr.right - er.left + 50 && y > mr.top - er.top - h.hgt + 30 && y < mr.bottom - er.top + 40) y = mr.top - er.top > Hh / 2 ? mr.top - er.top - h.hgt + 30 : mr.bottom - er.top + 44; }   // map low: above it; map high: below it
       h.b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       h.b.classList.toggle('edge', edge); h.b.classList.toggle('l', edge && rel > 0); h.b.classList.toggle('r', edge && rel <= 0);
       h.svg.style.transform = `rotate(${(edge ? (rel > 0 ? -1 : 1) * Math.PI / 2 : -rel).toFixed(3)}rad)`;   // off view: a plain left/right chevron
