@@ -481,25 +481,25 @@ body:not(.has3d) .scene .view { display: none; }
 .pv.moving .pv-hots { opacity: 0; }
 .pv-hot { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .pv-hot > * { pointer-events: auto; }
-.pv-go { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; padding: 0; border: 0; background: none; cursor: pointer; color: #fff; }
-.pv-go i { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 14, 30, .38); border: 2.5px solid #fff;
+.pv-go { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; color: #fff; }
+.pv-go i { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 14, 30, .38); border: 2px solid #fff;
   -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3); box-shadow: 0 4px 18px rgba(0, 0, 0, .3); transition: background .2s, color .2s, scale .2s; }
-.pv-go i svg { width: 30px; height: 30px; }
-.pv-go::before { content: ''; position: absolute; inset: -14px; }   /* a bigger hit area than the disc */
+.pv-go i svg { width: 22px; height: 22px; }
+.pv-go::before { content: ''; position: absolute; inset: -12px; }   /* a bigger hit area than the disc */
 .pv-go:hover i, .pv-go:focus-visible i { background: #fff; color: #4b2a8f; scale: 1.08; }
 .pv-hot button:focus-visible { outline: none; }
-.pv-go span { position: absolute; top: 100%; left: 50%; translate: -50% 0; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(20, 14, 30, .62);
-  font: 600 13.5px/1.2 Manrope, system-ui, sans-serif; white-space: nowrap; color: #fff; pointer-events: none; }
-.pv-more { position: absolute; top: 64px; left: 0; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pv-go span { position: absolute; top: 100%; left: 50%; translate: -50% 0; margin-top: 6px; padding: 3px 9px; border-radius: 999px; background: rgba(20, 14, 30, .62);
+  font: 600 12.5px/1.2 Manrope, system-ui, sans-serif; white-space: nowrap; color: #fff; pointer-events: none; }
+.pv-more { position: absolute; top: 50px; left: 0; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pv-more button { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .35); background: rgba(20, 14, 30, .42); color: rgba(255, 255, 255, .9);
   font: 600 11px/1.2 Manrope, system-ui, sans-serif; white-space: nowrap; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: background .2s, color .2s; }
 .pv-more button::before { content: '\2192  '; opacity: .7; }
 .pv-more button:hover, .pv-more button:focus-visible { background: #fff; color: #4b2a8f; }
 .pv-hot.edge .pv-go i { background: rgba(20, 14, 30, .55); }
-.pv-hot.edge.l .pv-go span, .pv-hot.edge.l .pv-more { left: -30px; translate: 0 0; align-items: flex-start; }    /* at the edges the labels stay inside */
+.pv-hot.edge.l .pv-go span, .pv-hot.edge.l .pv-more { left: -22px; translate: 0 0; align-items: flex-start; }    /* at the edges the labels stay inside */
 .pv-hot.edge.r .pv-go span { left: auto; right: 0; translate: 0 0; }
-.pv-hot.edge.r .pv-more { left: auto; right: -30px; translate: 0 0; align-items: flex-end; }
-@media (max-width: 860px) { .pv-go span { font-size: 12px; } }
+.pv-hot.edge.r .pv-more { left: auto; right: -22px; translate: 0 0; align-items: flex-end; }
+@media (max-width: 860px) { .pv-go span { font-size: 11.5px; } }
 .pv-rooms { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 3px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
 .pv-rooms::-webkit-scrollbar { display: none; }
 .pv-rooms button { flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .22); color: #fff; font: 600 11.5px/1 Manrope, system-ui, sans-serif; letter-spacing: .02em; cursor: pointer;

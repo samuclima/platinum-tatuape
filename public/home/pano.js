@@ -108,7 +108,7 @@ export async function pano(el, { base, onReady } = {}) {
       const go1 = btn(l.to, 'pv-go', `<i>${ARROW}</i><span>${data.points[l.to].name}</span>`); w.appendChild(go1);
       const also = [...l.also].sort((a, b) => rank(data.points[a].name) - rank(data.points[b].name)).slice(0, 3);
       if (also.length) { const m = document.createElement('div'); m.className = 'pv-more'; also.forEach(t => m.appendChild(btn(t, '', data.points[t].name))); w.appendChild(m); }
-      hotsEl.appendChild(w); return { b: w, svg: go1.firstChild, hgt: 96 + also.length * 25, ux: l.dx / L, uz: l.dz / L, ty: Math.atan2(-l.dx, -l.dz) };
+      hotsEl.appendChild(w); return { b: w, svg: go1.firstChild, hgt: 78 + also.length * 25, ux: l.dx / L, uz: l.dz / L, ty: Math.atan2(-l.dx, -l.dz) };
     });
     placeHots();
   }
