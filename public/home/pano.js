@@ -13,13 +13,14 @@ export async function pano(el, { base, onReady } = {}) {
   const data = await (await fetch(new URL('pano.json', new URL(base, document.baseURI)))).json();
   const S = data.face, H = S / 2, PX = 150;                       // PX: CSS px per metre for the floor arrows (inside the cube)
   el.classList.add('pv');
-  el.innerHTML = '<div class="pv-cam"></div><nav class="pv-rooms" aria-label="Ambientes"></nav>';
-  const cam = el.querySelector('.pv-cam'), nav = el.querySelector('.pv-rooms');
+  el.innerHTML = '<div class="pv-cam"></div><div class="pv-hots"></div><nav class="pv-rooms" aria-label="Ambientes"></nav>';
+  const cam = el.querySelector('.pv-cam'), hotsEl = el.querySelector('.pv-hots'), nav = el.querySelector('.pv-rooms');
+  let hots = [], lastAct = performance.now(), overUI = false;
   const map = data.plan ? planMap(el, data, i => go(i)) : null;
   let yaw = 0, pitch = -0.06, fov = 132, vf = 80, P = 600, cur = -1, cube = null, busy = false, dead = false, intro = 0, trans = 0;   // fov: horizontal (°), vf: the vertical it gives
   const url = (i, f) => new URL(`${i}_${f}.jpg`, new URL(base, document.baseURI)).href;
 
-  const view = () => { cam.style.transform = `translateZ(${P.toFixed(1)}px) rotateX(${pitch.toFixed(4)}rad) rotateY(${(-yaw).toFixed(4)}rad)`; map?.look(yaw, 2 * Math.atan(Math.tan(vf * Math.PI / 360) * w2h()) * 180 / Math.PI); };
+  const view = () => { placeHots(); cam.style.transform = `translateZ(${P.toFixed(1)}px) rotateX(${pitch.toFixed(4)}rad) rotateY(${(-yaw).toFixed(4)}rad)`; map?.look(yaw, 2 * Math.atan(Math.tan(vf * Math.PI / 360) * w2h()) * 180 / Math.PI); };
   const w2h = () => Math.max(el.clientWidth, 1) / Math.max(el.clientHeight, 1);
   // zoom is set by the horizontal angle (very wide by default), capped at 115° vertically (tall phone screens)
   const fit = () => {
@@ -44,15 +45,7 @@ export async function pano(el, { base, onReady } = {}) {
       if (kept.some(k => Math.abs(Math.atan2(Math.sin(a - k.a), Math.cos(a - k.a))) < 0.5)) continue;
       kept.push({ ...l, a });
     }
-    for (const l of kept) {
-      const L = Math.hypot(l.dx, l.dz) || 1, d = 2.4, x = l.dx / L * d * PX, z = l.dz / L * d * PX, y = data.eye * PX;
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-arrow';
-      b.innerHTML = `${ARROW}<span>${data.points[l.to].name}</span>`; b.setAttribute('aria-label', `Ir para ${data.points[l.to].name}`);
-      b.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateX(90deg) rotateZ(${l.a.toFixed(4)}rad)`;
-      b.addEventListener('click', e => { e.stopPropagation(); go(l.to); });
-      b.addEventListener('pointerdown', e => e.stopPropagation());
-      c.appendChild(b);
-    }
+    c._links = kept;
     await Promise.all(imgs.map(im => im.decode().catch(() => {})));
     return c;
   }
@@ -66,7 +59,7 @@ export async function pano(el, { base, onReady } = {}) {
     const step = now => { if (dead) return res(); const t = Math.min(1, (now - t0) / dur); f(t); if (t < 1) trans = requestAnimationFrame(step); else res(); };
     trans = requestAnimationFrame(step); });
   async function go(i, first = false) {
-    if (busy || i === cur || dead) return; busy = true;
+    if (busy || i === cur || dead) return; busy = true; el.classList.add('moving'); lastAct = performance.now();
     const from = data.points[cur], to = data.points[i], link = from?.links.find(k => k.to === i);
     let dx = link ? link.dx : to.x - (from?.x ?? to.x), dz = link ? link.dz : to.z - (from?.z ?? to.z); const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
     const nextP = build(i);
@@ -78,7 +71,8 @@ export async function pano(el, { base, onReady } = {}) {
     }
     const next = await nextP; if (dead) return;
     cam.prepend(next); cube = next; cur = i;
-    [...nav.children].forEach((b, k) => b.classList.toggle('on', k === i));
+    [...nav.children].forEach(b => b.classList.toggle('on', +b.dataset.i === i));
+    setHots(next._links);
     map?.at(i);
     if (old && !first) {                                              // 2) glide forward and dissolve into the next photo
       const T = H * 0.62, n0 = 0.38, mv = (el2, k) => { el2.style.transform = `translate3d(${(dx * k).toFixed(1)}px, 0, ${(dz * k).toFixed(1)}px)`; };
@@ -87,24 +81,60 @@ export async function pano(el, { base, onReady } = {}) {
         mv(old, -T * e); old.style.opacity = String(1 - f * f * (3 - 2 * f)); mv(next, T * n0 * (1 - e)); });
       old.remove(); next.style.transform = '';
     } else old?.remove();
-    busy = false;
+    busy = false; el.classList.remove('moving'); lastAct = performance.now();
     prefetch(i);
   }
 
-  // room names along the bottom: jump straight to a room
-  data.points.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = p.name; b.addEventListener('click', () => go(i)); nav.appendChild(b); });
+  // room names along the bottom: jump straight to a room – the best rooms first, the bathrooms last
+  const RANK = [/estar/i, /^terraço$/i, /suíte/i, /closet/i, /adega/i, /dorm/i, /cozinha/i, /servi/i, /banho/i];
+  const rank = n => { const k = RANK.findIndex(r => r.test(n)); return k < 0 ? RANK.length - 1.5 : k; };
+  data.points.map((p, i) => [p, i]).sort((a, b) => rank(a[0].name) - rank(b[0].name) || a[0].name.localeCompare(b[0].name, 'pt', { numeric: true })).forEach(([p, i]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.textContent = p.name; b.addEventListener('click', () => go(i)); nav.appendChild(b); });
+
+  // the way to the next rooms: flat round buttons pinned a little below the horizon in each doorway's direction (always facing
+  // you, always the same size – easy to hit); one that is out of view waits at the left/right edge, its chevron pointing the way
+  function setHots(links) {
+    hotsEl.replaceChildren(); hots = (links || []).map(l => {
+      const L = Math.hypot(l.dx, l.dz) || 1, name = data.points[l.to].name;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-hot'; b.setAttribute('aria-label', `Ir para ${name}`);
+      b.innerHTML = `<i>${ARROW}</i><span>${name}</span>`;
+      b.addEventListener('click', e => { e.stopPropagation(); go(l.to); });
+      b.addEventListener('pointerdown', e => e.stopPropagation());
+      hotsEl.appendChild(b); return { b, ux: l.dx / L, uz: l.dz / L, ty: Math.atan2(-l.dx, -l.dz) };
+    });
+    placeHots();
+  }
+  function placeHots() {
+    if (!hots.length) return;
+    const W = el.clientWidth, Hh = el.clientHeight, m = 46, dep = 0.3, cd = Math.cos(dep), sd = Math.sin(dep);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), side = { l: 0, r: 0 };
+    const yMax = Hh - 120, yMin = Math.min(yMax, Hh * 0.38);
+    for (const h of hots) {
+      const xr = cd * (h.ux * cy - h.uz * sy), zf = cd * (-h.ux * sy - h.uz * cy), zf2 = zf * cp - sd * sp, yu2 = -sd * cp - zf * sp;
+      const rel = wrap(h.ty - yaw); let x, y, edge = false;
+      if (zf2 > 0.12) { x = W / 2 + P * xr / zf2; y = Hh / 2 - P * yu2 / zf2; }
+      if (x === undefined || x < m || x > W - m) {
+        edge = true; const k = rel > 0 ? 'l' : 'r'; x = k === 'l' ? m : W - m; y = Hh * 0.36 + side[k]++ * 92;
+      }
+      if (!edge) y = Math.max(yMin, Math.min(yMax, y));
+      h.b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      h.b.firstChild.firstChild.style.transform = `rotate(${(edge ? (rel > 0 ? -1 : 1) * Math.PI / 2 : -rel).toFixed(3)}rad)`;   // off view: a plain left/right chevron
+      h.b.classList.toggle('edge', edge);
+    }
+  }
 
   // drag to look, wheel to zoom
   let drag = null;
-  el.addEventListener('pointerdown', e => { if (e.target.closest('.pv-rooms')) return; cancelAnimationFrame(intro); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch }; el.setPointerCapture(e.pointerId); el.classList.add('drag'); });
+  el.addEventListener('pointerover', e => { overUI = !!e.target.closest('.pv-hot, .pv-rooms, .pv-map'); });
+  el.addEventListener('pointerleave', () => { overUI = false; });
+  el.addEventListener('pointerdown', e => { lastAct = performance.now(); if (e.target.closest('.pv-rooms')) return; cancelAnimationFrame(intro); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch }; el.setPointerCapture(e.pointerId); el.classList.add('drag'); });
   el.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
     const k = (vf * Math.PI / 180) / Math.max(el.clientHeight, 1);   // the image follows the finger
     yaw = drag.yaw + (e.clientX - drag.x) * k; pitch = Math.max(-1.35, Math.min(1.35, drag.pitch + (e.clientY - drag.y) * k)); view();
   });
-  const up = e => { if (drag && e.pointerId === drag.id) { drag = null; el.classList.remove('drag'); } };
+  const up = e => { if (drag && e.pointerId === drag.id) { drag = null; el.classList.remove('drag'); lastAct = performance.now(); } };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  el.addEventListener('wheel', e => { e.preventDefault(); cancelAnimationFrame(intro); fov = Math.max(60, Math.min(150, fov + Math.sign(e.deltaY) * 6)); fit(); }, { passive: false });
+  el.addEventListener('wheel', e => { e.preventDefault(); cancelAnimationFrame(intro); lastAct = performance.now(); fov = Math.max(60, Math.min(150, fov + Math.sign(e.deltaY) * 6)); fit(); }, { passive: false });
 
   // start in the living room, looking towards the terrace when there is one
   let start = data.points.findIndex(p => /estar/i.test(p.name)); if (start < 0) start = 0;
@@ -125,7 +155,16 @@ export async function pano(el, { base, onReady } = {}) {
     };
     intro = requestAnimationFrame(step);
   }
-  return { destroy() { dead = true; ro.disconnect(); el.replaceChildren(); el.classList.remove('pv'); } };
+  // standing still in a room: after a few quiet seconds the view turns slowly on its own (eases in; any touch stops it)
+  let idle = 0, tPrev = performance.now();
+  const drift = now => {
+    if (dead) return; const dt = Math.min(0.1, (now - tPrev) / 1000); tPrev = now;
+    const q = (now - lastAct - 3500) / 1800;
+    if (!calm && q > 0 && !drag && !busy && !overUI && !document.hidden) { yaw -= 0.07 * Math.min(1, q) * dt; view(); }
+    idle = requestAnimationFrame(drift);
+  };
+  lastAct = performance.now() + (calm ? 0 : 1900); idle = requestAnimationFrame(drift);
+  return { destroy() { dead = true; cancelAnimationFrame(idle); ro.disconnect(); el.replaceChildren(); el.classList.remove('pv'); } };
 }
 
 // line plan of the apartment (walls as thin strokes, window panes as hairlines), one dot per photo point – click a dot to
