@@ -162,10 +162,17 @@ body:not(.has3d) .scene .view { display: none; }
 .panel.show .feel .kicker { opacity: 1; }
 .panel.show .duo .w > span { transform: none; }
 @media (max-width: 700px), (max-aspect-ratio: 4/5) {                /* phones: each line may wrap in two */
-  .duo { --gw: 84vw; --gh: min(36vh, 340px); font-size: clamp(36px, 11.5vw, 64px); line-height: .98; white-space: normal; }
+  /* a column: the kicker on top, the words (and the picture between them) centred in the room left, the caption and the
+     pill at the foot - nothing absolute, so the words can never run into the caption. The picture's height comes from the
+     screen with the address bar showing (svh; vh is the taller bar-hidden screen): ~420 px go to the kicker, the four
+     lines of words, the caption and the pill. */
+  .feel .pin { display: flex; flex-direction: column; place-items: center;
+    padding: clamp(28px, 6svh, 56px) 0 max(18px, calc(env(safe-area-inset-bottom) + 8px)); box-sizing: border-box; }
+  .feel .kicker { position: static; flex: none; }
+  .duo { --gw: 84vw; --gh: clamp(120px, calc(100svh - 420px), 330px); flex: 1 1 auto; min-height: 0; font-size: clamp(36px, 11.5vw, 64px); line-height: .98; white-space: normal; }
   .duo .w { max-width: 92vw; }
-  .feel .cap { bottom: 88px; }   /* clear of the WhatsApp button */
-  .feel-go { bottom: max(18px, calc(env(safe-area-inset-bottom) + 8px)); padding: 6px 6px 6px 18px; gap: 10px; font-size: 12.5px; letter-spacing: .12em; box-shadow: 0 14px 28px -10px rgba(60, 25, 130, .75); }
+  .feel .cap { position: static; flex: none; margin: 0 0 12px; }
+  .feel .feel-go { position: relative; left: auto; bottom: auto; flex: none; transform: none; padding: 6px 6px 6px 18px; gap: 10px; font-size: 12.5px; letter-spacing: .12em; }
   .feel-go i { width: 36px; height: 36px; }
   .feel-go svg { width: 16px; height: 16px; }
 }
@@ -774,7 +781,7 @@ a.ct-card-wa:hover, a.ct-card-wa:focus-visible { background: #3ee07d; border-col
 }
 /* PHONES (kept last): the scroll pills smaller and all centred; the "Sua próxima casa" statement centred like on desktop */
 @media (max-width: 860px) {
-  .hint .hint-b, .feel-go, .say-go, .stack-go { gap: 10px; padding: 5px 5px 5px 18px; font-size: 11.5px; letter-spacing: .13em; }
+  .hint .hint-b, .feel-go, .say-go, .stack-go { gap: 10px; padding: 5px 5px 5px 18px; font-size: 11.5px; letter-spacing: .13em; box-shadow: none; }   /* flat, no glow under them */
   .hint .hint-b i, .hint .hint-b:hover i, .hint .hint-b:focus-visible i, .feel-go i, .say-go i, .say-go:hover i, .say-go:focus-visible i, .stack-go i { width: 32px; height: 32px; }
   .hint .hint-b svg, .feel-go svg, .say-go svg, .stack-go svg { width: 14px; height: 14px; }
   .mini .tagrow { justify-content: center; padding-left: 0; }
