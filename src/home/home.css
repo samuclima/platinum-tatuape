@@ -901,3 +901,81 @@ a.ct-card-wa:hover, a.ct-card-wa:focus-visible { background: #3ee07d; border-col
   .ix-t b { animation: none; }
   .ix-faq details::details-content { transition: none; }
 }
+/* the corretor's video (decorado 93 m²): bottom-left, a small muted loop at half speed; hover / tap grows it from its corner into the
+   full video with sound (.open). Opened by a click it stays (.pinned) until ✕, Esc or a click outside; opened by hover it shrinks back on leave. */
+.vpop { --r: 1.778; --w: 124px; --H: min(78vh, 78svh, 660px, calc((100vw - 32px) * var(--r)));
+  position: fixed; z-index: 71; left: max(16px, env(safe-area-inset-left)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--ptc, 0px));
+  width: var(--w); height: calc(var(--w) * var(--r)); border-radius: 18px; overflow: hidden; isolation: isolate; background: #151c3a; color: #fff;
+  font: 600 11px/1 Manrope, system-ui, sans-serif; box-shadow: 0 16px 36px -12px rgba(10, 14, 40, .6), 0 0 0 1px rgba(255, 255, 255, .22) inset;
+  transition: width .75s cubic-bezier(.2, 1, .25, 1), height .75s cubic-bezier(.2, 1, .25, 1), border-radius .75s var(--ease), box-shadow .6s,
+    opacity .4s, translate .5s var(--ease), bottom .5s var(--ease);
+  animation: vpopIn 1s var(--ease) 1.2s backwards; }
+@keyframes vpopIn { from { opacity: 0; translate: 0 30px; scale: .85; } }
+.vpop.open { width: calc(var(--H) / var(--r)); height: var(--H); border-radius: 26px;
+  box-shadow: 0 40px 90px -20px rgba(8, 10, 30, .7), 0 0 0 1px rgba(255, 255, 255, .18) inset; }
+.vpop.off:not(.open) { opacity: 0; translate: 0 24px; pointer-events: none; }
+html.walking .vpop { opacity: 0; pointer-events: none; }
+.vpop video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.vpop-mini { filter: saturate(1.1) contrast(1.05); transition: opacity .5s, scale 6s linear; scale: 1.06; }
+.vpop:hover .vpop-mini { scale: 1.12; }
+.vpop-full { opacity: 0; transition: opacity .5s .15s; z-index: 1; }
+.vpop.open .vpop-full { opacity: 1; }
+.vpop.open .vpop-mini { opacity: 0; transition-delay: .3s; }
+/* a soft halo while it waits, so the eye finds it */
+.vpop::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, transparent 50%, rgba(8, 10, 30, .65)); transition: opacity .4s; }
+.vpop.open::after { opacity: .5; background: linear-gradient(180deg, rgba(8, 10, 30, .45), transparent 18%, transparent 80%, rgba(8, 10, 30, .55)); }
+.vpop-hit { position: absolute; inset: 0; z-index: 3; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: inherit; }
+.vpop-hit:focus-visible { outline: 2px solid #a0d7ff; outline-offset: -3px; }
+.vpop.open .vpop-hit { cursor: default; }
+.vpop-tag { position: absolute; z-index: 4; left: 0; right: 0; bottom: 9px; display: flex; align-items: center; justify-content: center; gap: 5px;
+  font-size: 11px; letter-spacing: .03em; white-space: nowrap; pointer-events: none; transition: opacity .3s; }
+.vpop-tag i { width: 6px; height: 6px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 0 0 rgba(255, 77, 94, .6); animation: vpopDot 1.8s ease-out infinite; }
+@keyframes vpopDot { 70%, 100% { box-shadow: 0 0 0 6px rgba(255, 77, 94, 0); } }
+.vpop-play { position: absolute; z-index: 4; left: 50%; top: 42%; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center; border-radius: 50%;
+  background: rgba(255, 255, 255, .22); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none; transition: opacity .3s, scale .4s var(--ease); }
+.vpop-play svg { width: 17px; height: 17px; margin-left: 2px; }
+.vpop:hover .vpop-play { scale: 1.15; }
+.vpop.open .vpop-tag, .vpop.open .vpop-play { opacity: 0; }
+/* open: progress line on the bottom, sound + close top-right */
+.vpop-bar { position: absolute; z-index: 4; left: 16px; right: 16px; bottom: 14px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .25); overflow: hidden;
+  opacity: 0; transition: opacity .3s; pointer-events: none; }
+.vpop-bar i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: 0 50%; transform: scaleX(var(--t, 0)); }
+.vpop-snd, .vpop-x { position: absolute; z-index: 5; top: 12px; width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 0; cursor: pointer;
+  color: #fff; background: rgba(20, 24, 50, .42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; scale: .6; pointer-events: none;
+  transition: opacity .3s, scale .45s var(--ease), background .2s; }
+.vpop-x { right: 12px; } .vpop-snd { right: 58px; }
+.vpop-snd svg, .vpop-x svg { width: 19px; height: 19px; }
+.vpop-snd:hover, .vpop-x:hover, .vpop-snd:focus-visible, .vpop-x:focus-visible { background: rgba(20, 24, 50, .7); outline: none; }
+.vpop-snd .off, .vpop.muted .vpop-snd .on { display: none; } .vpop.muted .vpop-snd .off { display: inline; }
+.vpop.muted .vpop-snd { background: #fff; color: #151c3a; animation: vpopAsk 1.6s ease-in-out infinite; }
+@keyframes vpopAsk { 50% { box-shadow: 0 0 0 7px rgba(255, 255, 255, .25); } }
+.vpop.open .vpop-bar { opacity: 1; transition-delay: .4s; }
+.vpop.open .vpop-snd, .vpop.open .vpop-x { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .35s; }
+.vpop.open .vpop-x { transition-delay: .42s; }
+/* the hero's legal tag sits bottom-left too: move it clear of the video */
+.ill-hero { left: calc(max(16px, env(safe-area-inset-left)) + 124px + 12px); }
+/* tucked: something clickable is under it (a level tab, a button) - it slides off the left edge, a sliver stays to tap */
+.vpop.tuck:not(.open) { translate: calc(-100% - max(16px, env(safe-area-inset-left)) + 18px) 0; opacity: .85; }
+.vpop.tuck:not(.open) .vpop-tag, .vpop.tuck:not(.open) .vpop-play { opacity: 0; }
+/* opened by a click / tap: the page behind dims; a tap on it closes */
+.vpop-dim { position: fixed; inset: 0; z-index: 70; background: rgba(8, 10, 30, .5); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  opacity: 0; pointer-events: none; transition: opacity .5s; }
+.vpop-dim.on { opacity: 1; pointer-events: auto; }
+html.walking .vpop-dim { display: none; }
+/* phones: a round 64 px bubble (the WhatsApp button's size) with a pulsing ring; it grows from the circle into the video */
+@media (max-width: 700px) {
+  .vpop:not(.open) { --w: 64px; height: 64px; border-radius: 50%; box-shadow: 0 12px 28px -10px rgba(10, 14, 40, .65), 0 0 0 2px #fff; animation: vpopIn 1s var(--ease) 1.2s backwards, vpopRing 2.4s ease-out 2.4s infinite; }
+  @keyframes vpopRing { 0% { box-shadow: 0 12px 28px -10px rgba(10, 14, 40, .65), 0 0 0 2px #fff, 0 0 0 2px rgba(255, 77, 94, .7); }
+    70%, 100% { box-shadow: 0 12px 28px -10px rgba(10, 14, 40, .65), 0 0 0 2px #fff, 0 0 0 12px rgba(255, 77, 94, 0); } }
+  .vpop-tag { display: none; }
+  .vpop::after { background: rgba(8, 10, 30, .18); }
+  .vpop-play { top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+  .vpop-play svg { width: 13px; height: 13px; }
+  .vpop-mini { object-position: 50% 30%; }   /* the corretor's face in the circle */
+  .vpop.open { border-radius: 22px; }
+  .vpop-snd, .vpop-x { width: 42px; height: 42px; }   /* thumb-sized */
+  .vpop-snd { right: 62px; }
+  .ill-hero { left: calc(max(16px, env(safe-area-inset-left)) + 64px + 10px); }
+}
+@media (prefers-reduced-motion: reduce) { .vpop, .vpop:not(.open) { transition-duration: .01s; animation: none; } .vpop-tag i, .vpop.muted .vpop-snd { animation: none; } }
