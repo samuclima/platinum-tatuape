@@ -64,13 +64,14 @@ if (box) {
   let tuckT = 0;
   const tuck = () => {
     if (open) return;
-    // where it sits untucked: offset* ignore the slide (translate); full-card links (a whole slide is a button) don't count
-    const L = box.offsetLeft, T = box.offsetTop, W = box.offsetWidth, H = box.offsetHeight, big = innerWidth * innerHeight * .25;
+    // where it sits untucked (offset* ignore the slide); anything clickable under it counts, whole-card buttons too
+    // (the apartment slides and the visit panel keep their text and button at the bottom left)
+    const L = box.offsetLeft, T = box.offsetTop, W = box.offsetWidth, H = box.offsetHeight;
     let under = false;
     box.style.visibility = 'hidden';
     for (const fx of [.2, .5, .8]) for (const fy of [.15, .5, .85]) {
       const c = document.elementFromPoint(L + W * fx, T + H * fy)?.closest('a, button, input, select, [role="button"], [role="tab"]');
-      if (c && !c.closest('.wa-fab') && c.offsetWidth * c.offsetHeight < big) { under = true; break; }
+      if (c && !c.closest('.wa-fab')) { under = true; break; }
     }
     box.style.visibility = '';
     box.classList.toggle('tuck', under);

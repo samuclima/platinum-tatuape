@@ -954,7 +954,6 @@ html.walking .vpop { opacity: 0; pointer-events: none; }
 .vpop.open .vpop-snd, .vpop.open .vpop-x { opacity: 1; scale: 1; pointer-events: auto; transition-delay: .35s; }
 .vpop.open .vpop-x { transition-delay: .42s; }
 /* the hero's legal tag sits bottom-left too: move it clear of the video */
-.ill-hero { left: calc(max(16px, env(safe-area-inset-left)) + 124px + 12px); }
 /* tucked: something clickable is under it (a level tab, a button) - it slides off the left edge, a sliver stays to tap */
 .vpop.tuck:not(.open) { translate: calc(-100% - max(16px, env(safe-area-inset-left)) + 18px) 0; opacity: .85; }
 .vpop.tuck:not(.open) .vpop-tag, .vpop.tuck:not(.open) .vpop-play { opacity: 0; }
@@ -963,19 +962,30 @@ html.walking .vpop { opacity: 0; pointer-events: none; }
   opacity: 0; pointer-events: none; transition: opacity .5s; }
 .vpop-dim.on { opacity: 1; pointer-events: auto; }
 html.walking .vpop-dim { display: none; }
-/* phones: a round 64 px bubble (the WhatsApp button's size) with a pulsing ring; it grows from the circle into the video */
+/* closed it is a round bubble on every screen (a white rim + a pulsing red ring), sized with the screen: ~80 px on a laptop,
+   96 px on big screens, 64 px on phones; it grows from the circle into the video */
+.vpop:not(.open) { --w: clamp(72px, 6.4vw, 96px); height: var(--w); border-radius: 50%; box-shadow: 0 12px 28px -10px rgba(10, 14, 40, .65), 0 0 0 2px #fff;
+  animation: vpopIn 1s var(--ease) 1.2s backwards, vpopRing 2.4s ease-out 2.4s infinite; }
+@keyframes vpopRing { 0% { box-shadow: 0 12px 28px -10px rgba(10, 14, 40, .65), 0 0 0 2px #fff, 0 0 0 2px rgba(255, 77, 94, .7); }
+  70%, 100% { box-shadow: 0 12px 28px -10px rgba(10, 14, 40, .65), 0 0 0 2px #fff, 0 0 0 14px rgba(255, 77, 94, 0); } }
+.vpop-tag { display: none; }
+.vpop:not(.open)::after { background: rgba(8, 10, 30, .18); }
+.vpop-play { top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; }
+.vpop-play svg { width: 14px; height: 14px; }
+.vpop-mini { object-position: 50% 30%; }   /* the corretor's face in the circle */
+.ill-hero { left: calc(max(16px, env(safe-area-inset-left)) + clamp(72px, 6.4vw, 96px) + 12px); }
 @media (max-width: 700px) {
-  .vpop:not(.open) { --w: 64px; height: 64px; border-radius: 50%; box-shadow: 0 12px 28px -10px rgba(10, 14, 40, .65), 0 0 0 2px #fff; animation: vpopIn 1s var(--ease) 1.2s backwards, vpopRing 2.4s ease-out 2.4s infinite; }
-  @keyframes vpopRing { 0% { box-shadow: 0 12px 28px -10px rgba(10, 14, 40, .65), 0 0 0 2px #fff, 0 0 0 2px rgba(255, 77, 94, .7); }
-    70%, 100% { box-shadow: 0 12px 28px -10px rgba(10, 14, 40, .65), 0 0 0 2px #fff, 0 0 0 12px rgba(255, 77, 94, 0); } }
-  .vpop-tag { display: none; }
-  .vpop::after { background: rgba(8, 10, 30, .18); }
-  .vpop-play { top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+  .vpop:not(.open) { --w: 64px; }
+  .vpop-play { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
   .vpop-play svg { width: 13px; height: 13px; }
-  .vpop-mini { object-position: 50% 30%; }   /* the corretor's face in the circle */
   .vpop.open { border-radius: 22px; }
   .vpop-snd, .vpop-x { width: 42px; height: 42px; }   /* thumb-sized */
   .vpop-snd { right: 62px; }
   .ill-hero { left: calc(max(16px, env(safe-area-inset-left)) + 64px + 10px); }
 }
 @media (prefers-reduced-motion: reduce) { .vpop, .vpop:not(.open) { transition-duration: .01s; animation: none; } .vpop-tag i, .vpop.muted .vpop-snd { animation: none; } }
+/* touch screens (src/home/snap.js): the pinned sections rest at each step instead of stopping halfway through one */
+html.snap { scroll-snap-type: y proximity; }
+.feel, .stack { position: relative; }
+.snap-at { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; scroll-snap-align: start; scroll-snap-stop: always; }
+html.snap .lob-in { scroll-snap-align: center; }
