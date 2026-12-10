@@ -405,8 +405,13 @@ export function start(meta) {
       if (d < 1.6) continue;                                                          // trunk on / against a building: no tree
       s = Math.min(s, d - 0.4); trees.push([x, z, s]);                                // shrink the canopy so it stops short of the wall
     }
-    const canopy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), std({ roughness: 0.9 }), trees.length);
-    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.25, 1, 6), std({ color: '#5a4636', roughness: 1 }), trees.length);
+    // home-page hero on phones (?embed, seen from 250–300 m up): the ~5300 trees were 70 % of every frame's triangles.
+    // A 20-face canopy with smooth (sphere) normals and a 4-sided open trunk look the same from up there: 554k → 150k.
+    const LITE = new URLSearchParams(location.search).has('embed') && (innerWidth < 900 || matchMedia('(pointer: coarse)').matches);
+    const canopyG = new THREE.IcosahedronGeometry(1, LITE ? 0 : 1);
+    if (LITE) canopyG.setAttribute('normal', canopyG.attributes.position.clone());     // unit sphere: position = normal (no facets)
+    const canopy = new THREE.InstancedMesh(canopyG, std({ roughness: 0.9 }), trees.length);
+    const trunk = new THREE.InstancedMesh(LITE ? new THREE.CylinderGeometry(0.18, 0.25, 1, 4, 1, true) : new THREE.CylinderGeometry(0.18, 0.25, 1, 6), std({ color: '#5a4636', roughness: 1 }), trees.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
     const greens = pal(['#4f7a3a', '#5e8a42', '#3f6a33', '#6a9150', '#567f3d']);
     trees.forEach(([x, z, s], i) => {
