@@ -210,16 +210,20 @@ document.getElementById('feelGo').addEventListener('click', () => {   // picture
     view?.set(goals); setLevel(n);
     spotsEl.classList.toggle('moving', Math.abs(s - n) > 0.02);
   }
+  // a level's resting place in the scroll (in levels: 0, 1, 2). The last one rests a little before the very end of the pinned
+  // run (it is already fully in place from 1.8): at the end itself, a phone's address bar hiding (taller panel, shorter run)
+  // would carry the page past the pin and slide the plan up. Same places as the snap markers in snap.js.
+  const restAt = k => (k === LEVELS.length - 1 ? k - 0.1 : k);
   // the switch above the plan: scroll straight to that level's resting place (the film strip runs on its own way there)
   lvBtns.forEach((b, k) => b.addEventListener('click', () => {
     const range = stack.offsetHeight - mag.offsetHeight, top = stack.getBoundingClientRect().top + scrollY;
-    scrollTo({ top: top + range * k / (LEVELS.length - 1) + (k === 0 ? 2 : 0), behavior: calm.matches ? 'auto' : 'smooth' });
+    scrollTo({ top: top + range * restAt(k) / (LEVELS.length - 1) + (k === 0 ? 2 : 0), behavior: calm.matches ? 'auto' : 'smooth' });
   }));
   // the pill beside the hint under the plan: on to the next level's resting place; from the last level, on to the next screen
   $('stackGo').removeAttribute('aria-label');                         // the visible label (next floor / continue) is its name
   $('stackGo').addEventListener('click', e => {
     const range = stack.offsetHeight - mag.offsetHeight, top = stack.getBoundingClientRect().top + scrollY, last = LEVELS.length - 1;
-    scrollTo({ top: lv < last ? top + range * (lv + 1) / last : top + stack.offsetHeight, behavior: calm.matches ? 'auto' : 'smooth' }); e.currentTarget.blur();
+    scrollTo({ top: lv < last ? top + range * restAt(lv + 1) / last : top + stack.offsetHeight, behavior: calm.matches ? 'auto' : 'smooth' }); e.currentTarget.blur();
   });
   // the glass starts just before the text, leaving a clear gap after the 3D plan
   // big screens: the whole block (plan + text) scales with the screen, limited by its height so it still fits; phones / small: 1
