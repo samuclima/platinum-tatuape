@@ -70,7 +70,8 @@ export async function mini3d(canvas, { urls, url, onFrame, yaw = 0, pitch = 0.62
   const FOV = 0.5, m = new Float32Array(16);
   let fX = 0, fZ = 0, fk = 1, gx = 0, gz = 0, gk = 1, fp = pitch, gp = pitch, fy = 0, gy = 0;   // focus: offset, zoom, tilt, turn (current → goal)
   let sel = new Float32Array(16), so = 0, gso = 0, active = 0, framed = true, goals = {}, last = '', W = 0, H = 0, drag = null, seen = false, raf = 0, turn = 0, dead = false, sc = 0, gsc = 0;   // sc: scroll position between levels (0 = level 0 centred, 1 = level 1 …)
-  const size = () => { const dpr = Math.min(devicePixelRatio || 1, 2); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); gl.viewport(0, 0, canvas.width, canvas.height); };
+  // phones: 1.5× like the hero (as sharp to the eye, ~44 % fewer pixels than 2×)
+  const size = () => { const dpr = Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); gl.viewport(0, 0, canvas.width, canvas.height); };
   const ease = (v, g, k, eps) => (Math.abs(g - v) < eps ? g : v + (g - v) * k);
   const SHIFT = 2.2;                                                      // clip-space distance between two levels (2 = one frame height)
   // camera framing one level's box; the active level also gets the focus offset / zoom / tilt / turn
@@ -98,7 +99,7 @@ export async function mini3d(canvas, { urls, url, onFrame, yaw = 0, pitch = 0.62
     so = ease(so, gso, 0.1, 0.003); sc = ease(sc, gsc, 0.22, 0.0005);
     for (const L of layers) if (L) { L.lift = Math.abs(L.gLift - L.lift) > 60 ? L.gLift : ease(L.lift, L.gLift, 0.16, 0.004); L.fade = ease(L.fade, L.gFade, 0.12, 0.002); }
     const sig = [turn.toFixed(5), W, H, fX, fZ, fk, fp, fy, active, framed, so, sel[0], sel[1], sel[2], sel[3], sc.toFixed(4), ...layers.map(L => L ? L.lift.toFixed(3) + L.fade.toFixed(3) : '-')].join(' ');
-    if (sig === last) { raf = requestAnimationFrame(frame); return; }     // nothing changed: no redraw (a still frame cannot shimmer)
+    if (sig === last) return;                                             // nothing changed: no redraw, and the loop rests until kick() (set, focus, drag, resize)
     last = sig;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let spotCam = null;
@@ -122,6 +123,7 @@ export async function mini3d(canvas, { urls, url, onFrame, yaw = 0, pitch = 0.62
   }
   const kick = () => { if (!raf && seen && !dead) raf = requestAnimationFrame(frame); };
   new IntersectionObserver(es => { seen = es[0].isIntersecting; kick(); }, { rootMargin: '80px' }).observe(canvas);
+  new ResizeObserver(() => kick()).observe(canvas);                     // the loop may be resting: a new size must still redraw
   canvas.addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse' && ev.button) return; drag = { id: ev.pointerId, x: ev.clientX }; canvas.setPointerCapture(ev.pointerId); });
   canvas.addEventListener('pointermove', ev => { if (!drag || ev.pointerId !== drag.id) return; turn -= (ev.clientX - drag.x) / Math.max(W, 1) * 3; drag.x = ev.clientX; kick(); });
   const up = ev => { if (drag && ev.pointerId === drag.id) drag = null; };
