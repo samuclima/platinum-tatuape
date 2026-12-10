@@ -17,7 +17,7 @@ function marks(sec, tops) {
 function place() {
   document.documentElement.classList.toggle('snap', touch.matches);
   if (!touch.matches) { document.querySelectorAll('.snap-at').forEach(m => m.remove()); return; }
-  // the screen height the pins are sized with (100svh), not innerHeight, which changes as the address bar hides
+  // the pins' height at load (address bar shown); a height-only resize (the bar hiding) does not move the markers
   const feel = $('feel'), pin = feel?.querySelector('.pin');
   if (feel && pin) { const run = feel.offsetHeight - pin.offsetHeight; marks(feel, [0, run * 0.6]); }   // closed words · the picture open
   const stack = $('stack'), mag = $('mag');
